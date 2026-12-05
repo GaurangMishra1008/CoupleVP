@@ -13,6 +13,7 @@ A single web page that keeps the same video in sync on two devices. Nothing is u
 - **File check.** Warns if the two videos have different lengths.
 
 ## First-time help
+- **Tour**: on the first visit, five short slides explain what the app does (rooms and invites, the four tabs, own-copy files, chat and hearts). Skip closes it and it doesn't come back; the **?** in the top bar opens it again (`tour.js`). Someone who opens an invite link sees "You're invited 💌" first.
 - **New here? Start with YouTube**: one tap creates a room and opens the YouTube tab, since YouTube needs no files on either side.
 - **Same-file note**: the Video and Music tabs say that each person picks their own copy of the file. When your partner has picked something and you haven't, the banner offers **Pick my copy**. When you're connected and nothing is picked yet, it offers **Watch YouTube together**.
 - **Invite**: besides the Invite button (which now sends a short message with the link), there are WhatsApp, Copy link and a QR code. On a computer the QR shows by itself while you wait, so a phone can scan it (`vendor/qrcode.js`, MIT).
