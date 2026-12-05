@@ -174,6 +174,18 @@
   .eplist li button { min-height:44px; justify-content:flex-start; }
   .chip { min-height:40px; font-weight:500; }
   .ytcard { display:flex; align-items:stretch; justify-content:flex-start; }
+  /* ---- first-time helpers ---- */
+  .same-note { margin-top:10px; line-height:1.5; }
+  .glass-note { color:#fff; opacity:.9; margin:8px auto 0; max-width:340px; }
+  .quick { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .quick-text { display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .quick button { flex:none; }
+  .invite-row { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px; }
+  .invite-row > * { padding:10px 6px; font-size:.9rem; min-height:44px; white-space:nowrap; text-decoration:none; box-shadow:none; }
+  .btn.wa { background:#25d366; color:#fff; }
+  .qr-box { display:flex; align-items:center; gap:14px; margin-top:12px; }
+  .qr-img { background:#fff; padding:8px; border-radius:12px; line-height:0; flex:none; }
+  .qr-img img { width:150px; height:150px; image-rendering:pixelated; }
   /* ---- phone layout: core flow first, extras tucked away, thumb-sized controls ---- */
   @media (max-width:600px) {
     .desk-only { display:none !important; }
@@ -201,6 +213,9 @@
     .vinyl-wrap { margin:14px 0 8px; }
     #ytStage:has(> div#ytPlayer:empty) { display:none; } /* no empty black box until a YouTube video is picked */
     .code { font-size:1.5rem; }
+    .quick { flex-direction:column; align-items:stretch; }
+    .quick button { width:100%; }
+    .qr-box { flex-direction:column; text-align:center; }
   }
 </style>
 </head>
@@ -221,22 +236,40 @@
 
   <!-- Step 1: room -->
   <section class="card" id="roomCard">
-    <div class="row pass-row">
-      <input type="text" id="passInput" class="pass" placeholder="🔒 Password (optional)" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false">
-    </div>
-    <div class="small" id="passHint" style="margin:-4px 0 10px">Set one when you create a room so only people who know it can join.</div>
     <button id="createBtn" class="wide">＋ Create a room</button>
     <div class="or"><span>or join your partner's</span></div>
     <div class="row join-row">
       <input type="text" id="codeInput" placeholder="ROOM CODE" maxlength="6" autocomplete="off" inputmode="text" autocapitalize="characters">
       <button id="joinBtn" class="ghost">Join</button>
     </div>
+    <details class="more pass-box" id="passBox">
+      <summary>🔒 Add a password (optional)</summary>
+      <div class="row pass-row" style="margin-top:10px">
+        <input type="text" id="passInput" class="pass" placeholder="Password" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </div>
+      <div class="small" id="passHint" style="margin-top:6px">Set one before you create a room, so only people who know it can join. Joining a locked room? Type it here, then tap Join.</div>
+    </details>
+  </section>
+
+  <!-- Easiest first try: YouTube needs no files on either side -->
+  <section class="card quick" id="quickCard">
+    <div class="quick-text"><b>New here? Start with YouTube</b><span class="small">No files needed. Create a room, send the invite, pick a video.</span></div>
+    <button id="quickYt" class="ghost">▶ YouTube together</button>
   </section>
 
   <section class="card hidden" id="shareCard">
     <div class="room-head">
       <div><div class="small">Room code</div><span class="code" id="codeOut"></span></div>
       <button id="shareBtn">Invite</button>
+    </div>
+    <div class="invite-row">
+      <a class="btn wa" id="waBtn" target="_blank" rel="noopener">💬 WhatsApp</a>
+      <button id="copyBtn" class="ghost">🔗 Copy link</button>
+      <button id="qrBtn" class="ghost">▦ QR code</button>
+    </div>
+    <div class="qr-box hidden" id="qrBox">
+      <div id="qrImg" class="qr-img"></div>
+      <div class="small">Scan with your partner's phone camera to join.</div>
     </div>
     <div class="small hidden" id="passOut" style="margin-top:6px"></div>
     <div id="people" class="people"></div>
@@ -266,10 +299,11 @@
         <label class="pick btn">🎬 Pick a video<input type="file" id="fileInput" accept="video/*,.mkv"></label>
         <label class="pick btn outline"><span id="seriesLabel">📁 Series folder</span><input type="file" id="seriesInput" multiple accept="video/*,.mkv"></label>
       </div>
+      <div class="small same-note">💡 Your partner picks <b>their own copy</b> of the same file on their device. Nothing gets uploaded or sent. No file? Try ▶ YouTube.</div>
       <div class="small" id="fileInfo" style="margin-top:8px"></div>
       <ul class="eplist hidden" id="epList"></ul>
     </section>
-    <section class="stage" id="stage">
+    <section class="stage hidden" id="stage">
       <video id="video" controls playsinline preload="auto"></video>
       <div class="overlay" id="tapOverlay"><button class="tapBtn">Tap to start syncing</button></div>
     </section>
@@ -284,6 +318,7 @@
       <div class="vinyl-wrap"><div class="vinyl" id="vinyl"><div class="vinyl-label" id="vinylLabel">♪</div></div></div>
       <div class="m-title" id="mTitle">Pick a song</div>
       <div class="m-artist" id="mArtist">and listen together 💕</div>
+      <div class="small same-note glass-note" id="musicNote">💡 Both of you need the same song on your own device.</div>
       <div class="eq" id="eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div class="m-progress"><span id="mCur">0:00</span><input type="range" id="mSeek" min="0" max="1000" value="0" step="1"><span id="mDur">0:00</span></div>
       <div class="m-controls">
@@ -439,6 +474,8 @@
   const heard = () => { lastHeard = now(); };
   let hubIdGuess = null;        // the room creator's id
   let link = null;              // { send(obj) } while we're connected to at least one person
+  let heroAction = null;        // what the banner's button does, when it isn't "watch theirs"
+  let qrOpen = null, qrFor = '', qrLoading = null; // invite QR: null = automatic
   const members = new Map();    // hub only: id -> { conn, name }
   let hubConn = null;           // everyone else: our connection to the hub
   const peers = new Map();      // everyone else in the room: id -> { id, name, presence, file, cantPlay, missing, at }
@@ -591,6 +628,7 @@
     $('passHint').className = 'small warn';
     setStatus(wrong ? 'Wrong password' : 'This room needs a password', '');
     setHero('Locked room', wrong ? 'Wrong password' : 'This room has a password', 'Type the password and tap Join.', { warn: true });
+    $('passBox').open = true;
     $('passInput').focus();
   }
 
@@ -990,6 +1028,7 @@
     if (repack) { repack.destroy(); repack = null; }
     if (video.src && mode === 'native') URL.revokeObjectURL(video.src);
     video.dataset.name = f.name; video.dataset.size = f.size;
+    if (!isAudio(f.name)) $('stage').classList.remove('hidden');
     if (!unlocked && !isAudio(f.name)) showTap(true); // the music player's own play button counts as the tap
     setFileMsg(f.name + ': loading…');
     renderMusic();
@@ -1613,7 +1652,7 @@
     if (!isGroup()) link && link.send({ type: 'gave-in' });
     followPartner(partner.file.name, partner.file.title);
   }
-  $('heroBtn').onclick = giveIn;
+  $('heroBtn').onclick = () => (heroAction || giveIn)();
 
   let toastTimer = null;
   function toast(text) {
@@ -1650,7 +1689,11 @@
     $('heroSub').className = 'hero-sub' + (opts.warn ? ' warn' : '');
     $('heroBtn').classList.toggle('hidden', !opts.button);
     if (opts.button) $('heroBtn').textContent = opts.button;
+    heroAction = opts.action || null;
+    updateInvite();
   }
+  // Opens the right file picker so a partner can join with their own copy.
+  const pickMyCopy = audio => { setMode(audio ? 'music' : 'video'); $(audio ? 'songInput' : 'fileInput').click(); };
   function describe(name, ytTitle) {
     if (name.startsWith('yt:')) return { t: { kind: 'yt' }, title: ytTitle || 'a YouTube video', sub: 'YouTube', verb: 'watch', verbing: 'watching', what: 'on YouTube' };
     if (name.startsWith('vimeo:')) return { t: { kind: 'vimeo' }, title: ytTitle || 'a Vimeo video', sub: 'Vimeo', verb: 'watch', verbing: 'watching', what: 'on Vimeo' };
@@ -1694,11 +1737,16 @@
       return setHero('Your partner moved to', d.title, d.sub + ' · You don\'t have this one in your selection.', { warn: true });
     }
     if (!partner.file) {
-      if (mine) { const d = describe(mine, mineTitle); return setHero('You picked', d.title, d.sub + ' · Waiting for your partner…', { pulse: true }); }
-      return setHero('Connected', 'Pick something to play', 'A movie, a series, music, or a YouTube video.');
+      if (mine) { const d = describe(mine, mineTitle); return setHero('You picked', d.title, d.sub + ' · Waiting for your partner…' + (isStreamName(mine) ? '' : ' They pick the same file on their own device.'), { pulse: true }); }
+      if (mode2 !== 'yt') return setHero('Connected', 'Pick something to play', 'Easiest: a YouTube video, no files needed. For a movie or song, both of you need the file on your own device.', { button: '▶ Watch YouTube together', action: () => setMode('yt') });
+      return setHero('Connected', 'Pick something to play', 'Paste a YouTube link, or tap a video below. Your partner gets an invite.');
     }
     const d = describe(partner.file.name, partner.file.title);
-    if (!mine) return setHero(phrase('Your partner is', d), d.title, d.sub + (isStreamName(partner.file.name) ? '' : ' · Find the same file on this device to join in.'));
+    if (!mine) {
+      if (isStreamName(partner.file.name)) return setHero(phrase('Your partner is', d), d.title, d.sub);
+      const audio = isAudio(partner.file.name);
+      return setHero(phrase('Your partner is', d), d.title, d.sub + ` · Pick your own copy of this ${audio ? 'song' : 'file'} on this device to join in. Files are never sent between you.`, { button: audio ? '🎵 Pick my copy' : '📂 Pick my copy', action: () => pickMyCopy(audio) });
+    }
     if (!sameVideo(mine, partner.file.name)) {
       return setHero(phrase('Your partner is', d), d.title, `${d.sub} · But you picked ${nice(mine, mineTitle)}. Pick the same one.`, { warn: true, button: isStreamName(partner.file.name) ? 'Watch theirs' : '' });
     }
@@ -1852,10 +1900,53 @@
   $('passInput').addEventListener('keydown', e => { if (e.key === 'Enter' && $('codeInput').value.trim()) $('joinBtn').click(); });
   $('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinBtn').click(); });
   $('shareBtn').onclick = async () => {
-    const url = location.href;
-    if (navigator.share) { try { await navigator.share({ title: 'Watch with me', url }); } catch (_) {} }
-    else { await navigator.clipboard.writeText(url); $('shareBtn').textContent = 'Copied!'; setTimeout(() => $('shareBtn').textContent = 'Invite', 1500); }
+    const url = inviteUrl();
+    if (navigator.share) { try { await navigator.share({ title: 'Watch with me', text: inviteText(), url }); } catch (_) {} }
+    else copyInvite($('shareBtn'), 'Invite');
   };
+  $('copyBtn').onclick = () => copyInvite($('copyBtn'), '🔗 Copy link');
+  $('qrBtn').onclick = () => { qrOpen = !qrOpen; updateInvite(); };
+  $('quickYt').onclick = () => { setMode('yt', false); $('createBtn').click(); };
+  // ---------- invite: message, WhatsApp, copy, QR ----------
+  function inviteUrl() {
+    const u = new URL(location.href);
+    ['host', 'url', 'text', 'title', 'repack'].forEach(k => u.searchParams.delete(k));
+    u.searchParams.set('room', $('codeOut').textContent);
+    u.hash = roomPass ? 'k=' + encodeURIComponent(roomPass) : '';
+    return u.toString();
+  }
+  const inviteText = () => `Let's watch together 💗 Tap the link to join my room (code ${$('codeOut').textContent}).`;
+  async function copyInvite(btn, label) {
+    const text = inviteText() + '\n' + inviteUrl();
+    try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied!'; }
+    catch (_) { prompt('Copy this and send it to your partner:', text); }
+    setTimeout(() => btn.textContent = label, 1500);
+  }
+  // The QR shows by itself on a computer while you wait, so a phone can scan it.
+  function loadQr() {
+    if (window.qrcode) return Promise.resolve();
+    return qrLoading || (qrLoading = new Promise((ok, fail) => { const sc = document.createElement('script'); sc.src = 'vendor/qrcode.js'; sc.onload = ok; sc.onerror = fail; document.head.appendChild(sc); }));
+  }
+  function updateInvite() {
+    if (!$('codeOut') || $('shareCard').classList.contains('hidden')) {
+      $('quickCard') && $('quickCard').classList.toggle('hidden', !!link || $('roomCard').classList.contains('hidden'));
+      return;
+    }
+    $('quickCard').classList.add('hidden');
+    const url = inviteUrl();
+    $('waBtn').href = 'https://wa.me/?text=' + encodeURIComponent(inviteText() + ' ' + url);
+    const show = qrOpen === null ? (!link && !isMobile) : qrOpen;
+    $('qrBox').classList.toggle('hidden', !show);
+    $('qrBtn').textContent = show ? '▦ Hide QR' : '▦ QR code';
+    if (show && qrFor !== url) {
+      qrFor = url;
+      loadQr().then(() => {
+        const q = qrcode(0, 'M'); q.addData(url); q.make();
+        $('qrImg').innerHTML = q.createImgTag(4, 0, 'Invite QR code');
+      }).catch(() => { $('qrImg').textContent = 'QR not available'; });
+    }
+  }
+
   if (params.get('room')) {
     const code = params.get('room').toUpperCase();
     let hosting = params.has('host');
