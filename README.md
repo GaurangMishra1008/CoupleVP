@@ -60,6 +60,12 @@ A room holds up to 8 people. The person who creates the room is the hub: everyon
 - Share a tab sends the picture to everyone. Each viewer gets their own stream from the sharer, so the sharer's upload speed limits how many can watch smoothly.
 - If someone refreshes or their network drops, they rejoin as the same person. If the room creator refreshes, everyone reconnects by themselves. The room only closes when the creator leaves.
 
+## Staying connected
+
+- Members ping the room creator every 2 seconds. If nothing comes back for 8 seconds, the app treats the link as dead and reconnects by itself, so a switch from Wi-Fi to mobile data doesn't leave you stuck. The creator drops anyone silent for 15 seconds; they come back as the same person.
+- Unlocking the phone, switching back to the app, or getting internet back checks the connection right away.
+- PeerJS is kept in `vendor/` (1.5.4), so the app opens even if a CDN is down.
+
 ## Room password
 
 Type a password before tapping **Create a room** and only people who know it can join. The room creator's device checks it every time someone connects; a wrong or missing password gets a "This room has a password" prompt and no access to the room.

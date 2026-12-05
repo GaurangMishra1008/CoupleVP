@@ -405,7 +405,7 @@
   <div id="chatPeek" class="hidden"></div>
   <button id="chatFab" aria-label="Chat">💬<span id="chatBadge" class="hidden"></span></button>
 </div>
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="vendor/peerjs.min.js"></script><!-- PeerJS 1.5.4, kept here so the app opens even when a CDN is down -->
 <script src="config.js"></script>
 <script src="titles.js"></script>
 <script src="ytbrowse.js"></script>
@@ -435,6 +435,8 @@
   let myNick = ''; try { myNick = localStorage.getItem('cvp-name') || ''; } catch (_) {}
   const nickOrDefault = () => myNick || 'Guest ' + myId.slice(0, 3).toUpperCase();
   let amHost = false;
+  let lastHeard = 0;            // member: when we last got anything from the hub (see the link watchdog)
+  const heard = () => { lastHeard = now(); };
   let hubIdGuess = null;        // the room creator's id
   let link = null;              // { send(obj) } while we're connected to at least one person
   const members = new Map();    // hub only: id -> { conn, name }
@@ -467,7 +469,7 @@
     const old = members.get(hello.id);
     if (old && old.conn !== conn) { old.replaced = true; try { old.conn.close(); } catch (_) {} } // same person reconnecting (refresh, network change)
     else if (!old && members.size + 1 >= MAX_PEOPLE) { conn.send(JSON.stringify({ type: 'full', max: MAX_PEOPLE })); setTimeout(() => conn.close(), 500); return; }
-    members.set(hello.id, { conn, name: String(hello.name || '').slice(0, 24) });
+    members.set(hello.id, { conn, name: String(hello.name || '').slice(0, 24), at: now() });
     conn.memberId = hello.id;
     const first = !link;
     if (first) makeLink();
@@ -493,6 +495,7 @@
       return hubAdd(conn, m);
     }
     if (!conn.memberId || members.get(conn.memberId)?.conn !== conn) return;
+    members.get(conn.memberId).at = now(); // still alive (see the link watchdog)
     m.from = conn.memberId; // trust the connection, not the message
     if (m.type === 'name') { members.get(m.from).name = String(m.name || '').slice(0, 24); syncRoster(null, null); return; }
     if (m.type === 'ping') return handle(m);
@@ -613,19 +616,25 @@
     if (params.has('test')) return testHub(code);
     setStatus('Waiting for people to join…', 'wait');
     if (peer) { try { peer.destroy(); } catch (_) {} }
-    peer = new Peer(PREFIX + code, { debug: 1 });
-    peer.on('open', () => { log('room ready', code); if (!link) setStatus('Room ready. Waiting for people to join…', 'wait'); });
-    peer.on('connection', conn => wrapPeerConn(conn, { onOpen: () => {}, onData: hubData, onClose: hubRemove }));
-    peer.on('disconnected', () => { if (!peer.destroyed) { log('signaling lost, reconnecting'); setTimeout(() => { if (!peer.destroyed && peer.disconnected) peer.reconnect(); }, 1000); } });
-    peer.on('error', e => {
+    const me = peer = new Peer(PREFIX + code, { debug: 1 });
+    me.on('open', () => { log('room ready', code); if (!link) setStatus('Room ready. Waiting for people to join…', 'wait'); });
+    me.on('connection', conn => wrapPeerConn(conn, { onOpen: () => {}, onData: hubData, onClose: hubRemove }));
+    me.on('disconnected', () => { if (!me.destroyed) { log('signaling lost, reconnecting'); setTimeout(() => { if (!me.destroyed && me.disconnected) me.reconnect(); }, 1000); } });
+    me.on('error', e => {
       log('peer error', e.type);
+      if (peer !== me) return;
       if (e.type === 'unavailable-id') {
         // After a refresh the server can hold our old id for a few seconds: retry, then give up and make a new room.
         if (attempt < 6) { setStatus('Reopening room…', 'wait'); setTimeout(() => hostRoom(code, attempt + 1, roomPass), 2500); }
         else hostRoom(makeCode(), 0, roomPass);
       } else if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error' || e.type === 'socket-closed') {
         if (!link) setStatus('Can\'t reach the connection server. Retrying…', 'wait');
-        setTimeout(() => { if (peer && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 3000);
+        setTimeout(() => {
+          if (peer !== me) return;
+          // If the server was unreachable before the room ever opened, PeerJS gives up on this peer: open the room again.
+          if (me.destroyed) hostRoom(code, 0, roomPass);
+          else if (me.disconnected) me.reconnect();
+        }, 3000);
       } else if (!link) setStatus('Connection error: ' + e.type + '. Refresh to try again.', '');
     });
   }
@@ -642,33 +651,39 @@
     showCode(code);
     if (params.has('test')) return testMember(code);
     setStatus('Connecting…', 'wait');
-    peer = new Peer({ debug: 1 });
+    const me = peer = new Peer({ debug: 1 });
+    // Only one retry is ever pending. (Each attempt used to leave its own 20 s timer behind, and those
+    // later closed a newer attempt that was just coming up.)
+    let retryTimer = null, attemptTimer = null;
+    const retry = ms => { clearTimeout(retryTimer); retryTimer = setTimeout(tryConnect, ms); };
     const tryConnect = () => {
-      if (link || joinGaveUp || peer.destroyed) return;
+      clearTimeout(retryTimer); clearTimeout(attemptTimer);
+      if (peer !== me || link || joinGaveUp) return;
+      if (me.destroyed) { joinRoom(code); return; } // the server was unreachable before we ever got an id: start over
       if (hubConn) { try { hubConn.close(); } catch (_) {} hubConn = null; }
-      if (peer.disconnected) { peer.reconnect(); return; } // 'open' calls us again
-      const conn = peer.connect(PREFIX + code, { reliable: true });
-      let opened = false;
+      if (me.disconnected) { me.reconnect(); return; } // 'open' calls us again
+      const conn = me.connect(PREFIX + code, { reliable: true });
       hubConn = wrapPeerConn(conn, {
-        onOpen: c => { opened = true; joinTries = 0; c.send(JSON.stringify({ type: 'hello', id: myId, name: nickOrDefault(), pass: roomPass })); },
-        onData: (c, d) => { if (hubConn === c) memberData(d); },
-        onClose: c => { if (hubConn === c) { hubConn = null; if (link) onLinkClose(); else setTimeout(tryConnect, 2000); } },
+        onOpen: c => { clearTimeout(attemptTimer); joinTries = 0; heard(); c.send(JSON.stringify({ type: 'hello', id: myId, name: nickOrDefault(), pass: roomPass })); },
+        onData: (c, d) => { if (hubConn === c) { heard(); memberData(d); } },
+        onClose: c => { if (hubConn === c) { hubConn = null; if (link) onLinkClose(); else retry(2000); } },
       });
       // Found the room but the direct link never came up: usually a strict network (mobile data / office wifi).
-      setTimeout(() => { if (!opened && !link && !joinGaveUp) { setStatus('Found the room but could not connect directly. Retrying… (same Wi-Fi helps)', 'wait'); tryConnect(); } }, 20000);
+      attemptTimer = setTimeout(() => { if (peer === me && !link && !joinGaveUp) { setStatus('Found the room but could not connect directly. Retrying… (same Wi-Fi helps)', 'wait'); tryConnect(); } }, 20000);
     };
-    reconnect = () => { joinTries = 0; setTimeout(tryConnect, 1000); };
-    peer.on('open', tryConnect);
-    peer.on('disconnected', () => { if (!peer.destroyed) setTimeout(() => { if (peer.disconnected && !peer.destroyed) peer.reconnect(); }, 1000); });
-    peer.on('error', e => {
+    reconnect = (ms = 1000) => { joinTries = 0; retry(ms); };
+    me.on('open', tryConnect);
+    me.on('disconnected', () => { if (!me.destroyed) setTimeout(() => { if (me.disconnected && !me.destroyed) me.reconnect(); }, 1000); });
+    me.on('error', e => {
       log('peer error', e.type);
+      if (peer !== me) return;
       if (e.type === 'peer-unavailable') {
         // The room creator may not be online yet (or is reloading). Keep trying for about 2 minutes.
-        if (++joinTries <= 40) { setStatus(link ? 'Reconnecting…' : 'Waiting for the room creator to open the page…', 'wait'); setTimeout(tryConnect, 3000); }
+        if (++joinTries <= 40) { setStatus(link ? 'Reconnecting…' : 'Waiting for the room creator to open the page…', 'wait'); retry(3000); }
         else { joinGaveUp = true; setStatus('Room not found. Check the code, or ask for a new room.', ''); }
       } else if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error' || e.type === 'socket-closed') {
         if (!link) setStatus('Can\'t reach the connection server. Retrying…', 'wait');
-        setTimeout(tryConnect, 3000);
+        retry(3000);
       } else if (!link) setStatus('Connection error: ' + e.type + '. Refresh to try again.', '');
     });
   }
@@ -698,7 +713,8 @@
       if (e.data && e.data.k === 'hub-up') knock();
       if (e.data && e.data.k === 'come-in' && e.data.id === myId) {
         if (hubConn) return;
-        hubConn = bcConn('cvp-' + code + '-' + myId, { onData: (c, d) => memberData(d), onClose: () => { hubConn = null; if (link) onLinkClose(); } });
+        heard();
+        hubConn = bcConn('cvp-' + code + '-' + myId, { onData: (c, d) => { heard(); memberData(d); }, onClose: () => { hubConn = null; if (link) onLinkClose(); } });
         hubConn.send(JSON.stringify({ type: 'hello', id: myId, name: nickOrDefault(), pass: roomPass }));
       }
     };
@@ -724,7 +740,8 @@
   let offset = 0, bestRtt = Infinity, rtt = 0, pingTimer = null, samples = [];
   function startClockSync() {
     let n = 0;
-    const ping = () => { link && link.send({ type: 'ping', t0: now(), to: hubIdGuess }); if (++n === 8) { clearInterval(pingTimer); pingTimer = setInterval(ping, 5000); } };
+    // Fast at first for a good clock estimate, then every 2 s: the pongs also tell us the link is alive.
+    const ping = () => { link && link.send({ type: 'ping', t0: now(), to: hubIdGuess }); if (++n === 8) { clearInterval(pingTimer); pingTimer = setInterval(ping, PING_EVERY); } };
     pingTimer = setInterval(ping, 250); ping();
   }
   function stopClockSync() { clearInterval(pingTimer); samples = []; }
@@ -736,6 +753,52 @@
     offset = best.off; bestRtt = best.r; rtt = r;
     $('peerInfo').textContent = `Latency ${Math.round(r / 2)} ms one way`;
   }
+  // ---------- link watchdog ----------
+  // A data channel can die without a 'close' event for a long time (Wi-Fi -> mobile data, phone locked,
+  // router hiccup). Members ping the hub every 2 s and the hub answers, so silence means the link is gone:
+  // the member reconnects, and the hub drops the member (they come back as the same person).
+  const PING_EVERY = 2000, MEMBER_TIMEOUT = 8000, HUB_TIMEOUT = 15000;
+  function dropHubLink(why) {
+    log('link lost:', why);
+    const c = hubConn; hubConn = null;
+    try { if (c) c.close(); } catch (_) {}
+    if (link) onLinkClose();
+  }
+  let lastTick = now();
+  setInterval(() => {
+    const t = now(), slept = t - lastTick > 3000; lastTick = t;
+    if (!link) return;
+    if (slept) {
+      // Our own timers were frozen (phone locked, tab put to sleep), so the silence may be ours: give the
+      // link a few seconds to prove it's alive before giving up on it.
+      if (amHost) for (const [, mb] of members) mb.at = Math.max(mb.at || 0, t - (HUB_TIMEOUT - 5000));
+      else { lastHeard = Math.max(lastHeard, t - (MEMBER_TIMEOUT - 3000)); link.send({ type: 'ping', t0: t, to: hubIdGuess }); }
+      return;
+    }
+    if (!amHost) { if (hubConn && now() - lastHeard > MEMBER_TIMEOUT) dropHubLink('no reply from the room creator'); return; }
+    for (const [id, mb] of [...members]) {
+      if (now() - (mb.at || 0) <= HUB_TIMEOUT) continue;
+      log('link lost:', 'no reply from', mb.name || id);
+      try { mb.conn.close(); } catch (_) {}
+      hubRemove(mb.conn);
+    }
+  }, 1000);
+  // Coming back to the page (unlocked phone, switched back from another app) or getting internet back:
+  // check the connection now instead of waiting for timeouts.
+  function wakeUp(why) {
+    if (!peer && !params.has('test')) return;
+    log('checking connection:', why);
+    if (peer && !peer.destroyed && peer.disconnected) peer.reconnect();
+    if (amHost) return; // members come back to us by themselves
+    if (link && hubConn) {
+      lastHeard = Math.min(lastHeard, now() - (MEMBER_TIMEOUT - 3000)); // no answer within ~3 s: reconnect
+      link.send({ type: 'ping', t0: now(), to: hubIdGuess });
+    } else if (!link && !hubConn && !joinGaveUp && roomCode) reconnect(0);
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wakeUp('page visible'); });
+  addEventListener('online', () => wakeUp('back online'));
+  addEventListener('pageshow', e => { if (e.persisted) wakeUp('page restored'); });
+
   // Times we send are on the room creator's clock ("room time"); the creator's offset is 0.
   const toLocal = roomTs => roomTs - offset;
   const roomNow = () => now() + offset;
