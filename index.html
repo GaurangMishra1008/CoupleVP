@@ -9,31 +9,55 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>Couple Player</title>
 <style>
-  :root { --bg:#0f0f14; --card:#1a1a22; --fg:#f2f2f5; --muted:#9a9aa8; --accent:#ff5c8a; --ok:#3ecf8e; --warn:#f5b84b; }
-  * { box-sizing:border-box; }
-  body { margin:0; padding-bottom:80px; background:var(--bg); color:var(--fg); font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
-  main { max-width:860px; margin:0 auto; padding:16px; }
-  h1 { font-size:1.4rem; margin:4px 0 2px; }
+  :root { --bg:#0b0b12; --card:rgba(255,255,255,.045); --card-solid:#16161f; --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.14);
+    --fg:#f4f4f8; --muted:#a0a0b2; --accent:#ff5c8a; --accent2:#a855f7; --grad:linear-gradient(135deg,#ff5c8a,#a855f7); --ok:#3ecf8e; --warn:#f5b84b;
+    --r:18px; --tap:48px; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html { background:var(--bg); }
+  body { margin:0; padding-bottom:80px; color:var(--fg); font:16px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; -webkit-font-smoothing:antialiased;
+    background:radial-gradient(1200px 600px at 10% -10%,rgba(255,92,138,.16),transparent 60%),radial-gradient(900px 500px at 110% 0%,rgba(168,85,247,.14),transparent 60%),var(--bg); background-attachment:fixed; min-height:100vh; }
+  main { max-width:860px; margin:0 auto; padding:16px; padding-top:max(16px, env(safe-area-inset-top)); }
+  .topbar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:4px 0 10px; }
+  .brand { display:flex; align-items:center; gap:10px; min-width:0; }
+  .brand-logo { width:36px; height:36px; border-radius:11px; background:var(--grad); display:grid; place-items:center; font-size:1.1rem; color:#fff; box-shadow:0 6px 18px rgba(255,92,138,.35); flex:none; }
+  h1 { font-size:1.3rem; font-weight:800; letter-spacing:-.02em; margin:0; white-space:nowrap; }
   .sub { color:var(--muted); margin:0 0 16px; font-size:.92rem; }
-  .card { background:var(--card); border-radius:14px; padding:14px; margin-bottom:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:16px; margin-bottom:12px; backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
   .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-  button, .btn { background:var(--accent); color:#fff; border:0; border-radius:10px; padding:10px 14px; font-size:1rem; cursor:pointer; }
-  button.ghost { background:transparent; border:1px solid #3a3a48; color:var(--fg); }
+  button, .btn { background:var(--grad); color:#fff; border:0; border-radius:14px; padding:12px 18px; min-height:var(--tap); font:600 1rem/1.2 inherit; cursor:pointer;
+    display:inline-flex; align-items:center; justify-content:center; gap:6px; box-shadow:0 6px 18px rgba(255,92,138,.22); transition:transform .12s ease, filter .15s ease, box-shadow .15s ease; }
+  button:hover, .btn:hover { filter:brightness(1.08); }
+  button:active, .btn:active { transform:scale(.97); }
+  button.ghost { background:rgba(255,255,255,.06); border:1px solid var(--line2); color:var(--fg); box-shadow:none; }
+  button.wide { width:100%; font-size:1.05rem; }
   button:disabled { opacity:.45; cursor:default; }
-  input[type=text] { flex:1; min-width:120px; background:#0f0f14; color:var(--fg); border:1px solid #3a3a48; border-radius:10px; padding:10px; font-size:1rem; text-transform:uppercase; letter-spacing:.15em; }
+  input[type=text] { flex:1; min-width:120px; min-height:var(--tap); background:rgba(0,0,0,.35); color:var(--fg); border:1px solid var(--line2); border-radius:14px; padding:10px 14px; font-size:1rem; text-transform:uppercase; letter-spacing:.15em; outline:none; transition:border-color .15s, box-shadow .15s; }
+  input[type=text]:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(255,92,138,.2); }
   input[type=file] { color:var(--muted); max-width:100%; }
-  .code { font:700 1.6rem ui-monospace,Menlo,monospace; letter-spacing:.2em; color:var(--accent); }
+  .code { font:800 1.7rem ui-monospace,Menlo,monospace; letter-spacing:.18em; background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
   .status { display:flex; align-items:center; gap:8px; font-size:.95rem; }
-  .dot { width:10px; height:10px; border-radius:50%; background:#555; flex:none; }
-  .dot.ok { background:var(--ok); } .dot.wait { background:var(--warn); }
-  video { width:100%; max-height:70vh; background:#000; border-radius:12px; display:block; }
+  .pill { background:rgba(255,255,255,.06); border:1px solid var(--line); border-radius:999px; padding:6px 12px; font-size:.82rem; font-weight:600; white-space:nowrap; max-width:55vw; overflow:hidden; text-overflow:ellipsis; }
+  .pill #statusText { overflow:hidden; text-overflow:ellipsis; }
+  .dot { width:9px; height:9px; border-radius:50%; background:#555; flex:none; }
+  .dot.ok { background:var(--ok); box-shadow:0 0 0 4px rgba(62,207,142,.18); } .dot.wait { background:var(--warn); box-shadow:0 0 0 4px rgba(245,184,75,.18); }
+  video { width:100%; max-height:70vh; background:#000; border-radius:var(--r); display:block; }
   .stage { position:relative; }
-  .overlay { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.6); border-radius:12px; }
+  .overlay { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.6); border-radius:var(--r); backdrop-filter:blur(4px); }
   .overlay.show { display:flex; }
   .small { font-size:.85rem; color:var(--muted); }
+  .hint { margin-bottom:10px; }
   .warn { color:var(--warn); }
   .hidden { display:none !important; }
-  .hero { background:linear-gradient(135deg,#2a1530,#1a1a22 60%); border:1px solid #3a2340; border-radius:16px; padding:18px 16px; margin-bottom:12px; }
+  .or { display:flex; align-items:center; gap:10px; margin:14px 0 10px; color:var(--muted); font-size:.82rem; }
+  .or::before, .or::after { content:""; flex:1; height:1px; background:var(--line2); }
+  .join-row input { letter-spacing:.3em; font-weight:700; }
+  .room-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  details.more { margin-top:12px; }
+  details summary { cursor:pointer; color:var(--muted); font-size:.85rem; list-style:none; }
+  details summary::-webkit-details-marker { display:none; }
+  details summary::before { content:"›"; display:inline-block; margin-right:6px; transition:transform .15s; }
+  details[open] > summary::before { transform:rotate(90deg); }
+  .hero { background:linear-gradient(135deg,rgba(255,92,138,.18),rgba(168,85,247,.12) 55%,rgba(255,255,255,.03)); border:1px solid rgba(255,92,138,.25); border-radius:22px; padding:18px; margin-bottom:12px; }
   .hero-kicker { font-size:.8rem; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); font-weight:600; }
   .hero-title { font-size:clamp(1.4rem, 5vw, 2.1rem); font-weight:800; line-height:1.15; margin:6px 0 4px; word-break:break-word; }
   .hero-sub { color:#d6d6de; font-size:.98rem; }
@@ -48,12 +72,12 @@
   .eplist li.current button { background:#3a1f2c; }
   .eplist .tag { font:600 .75rem ui-monospace,Menlo,monospace; color:var(--accent); flex:none; }
   .eplist .who { margin-left:auto; font-size:.75rem; color:var(--muted); flex:none; }
-  .modes { display:flex; gap:8px; margin-bottom:12px; }
-  .mode { flex:1; background:var(--card); color:var(--fg); border:1px solid #3a3a48; font-weight:600; padding:12px; }
-  .mode.on { background:var(--accent); border-color:var(--accent); }
+  .modes { display:flex; gap:4px; margin-bottom:12px; padding:4px; background:rgba(255,255,255,.05); border:1px solid var(--line); border-radius:18px; }
+  .mode { flex:1; background:transparent; color:var(--muted); box-shadow:none; font-weight:600; padding:10px 6px; border-radius:14px; }
+  .mode.on { background:var(--grad); color:#fff; box-shadow:0 6px 18px rgba(255,92,138,.3); }
   .yt-stage { aspect-ratio:16/9; background:#000; border-radius:12px; overflow:hidden; }
   .yt-stage iframe, .yt-stage #ytPlayer { width:100%; height:100%; display:block; border:0; }
-  .pick.outline { background:transparent; border:1px solid #3a3a48; }
+  .pick.outline { background:rgba(255,255,255,.06); border:1px solid var(--line2); box-shadow:none; }
   /* ---- music player ---- */
   .music { position:relative; border-radius:20px; padding:18px 16px 16px; margin-bottom:12px; text-align:center; overflow:hidden;
     background:linear-gradient(135deg,#ff5c8a,#8b5cf6,#f59e0b,#ec4899); background-size:300% 300%; animation:grad 14s ease infinite; color:#fff; }
@@ -97,7 +121,7 @@
   .hearts { position:fixed; inset:0; pointer-events:none; z-index:60; overflow:hidden; }
   .hearts span { position:absolute; bottom:-40px; font-size:28px; animation:floatUp 2.6s ease-in forwards; }
   @keyframes floatUp { to { transform:translateY(-110vh) rotate(25deg); opacity:0; } }
-  .chip { background:transparent; border:1px solid #3a3a48; color:var(--fg); border-radius:999px; padding:8px 12px; font-size:.9rem; }
+  .chip { background:rgba(255,255,255,.04); border:1px solid var(--line2); color:var(--fg); border-radius:999px; padding:8px 12px; font-size:.9rem; }
   .chip.on { background:var(--accent); border-color:var(--accent); }
   .ytgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; max-height:420px; overflow:auto; padding:2px; }
   .ytcard { background:#0f0f14; border:1px solid #2a2a36; border-radius:10px; padding:0; text-align:left; color:var(--fg); overflow:hidden; display:flex; flex-direction:column; }
@@ -143,12 +167,49 @@
   .people span.me .st { color:#ffe; }
   .cm .nm { display:block; font-size:.72rem; font-weight:700; color:var(--accent); margin-bottom:1px; }
   #log { font:12px ui-monospace,Menlo,monospace; color:var(--muted); max-height:120px; overflow:auto; white-space:pre-wrap; }
+  /* buttons that aren't primary actions: no gradient glow */
+  .eplist li button, .chip, .ytcard, #chatClose, #chatEmojis button, .m-controls button, .glass { box-shadow:none; }
+  .eplist li button, #chatClose, #chatEmojis button, .ytcard { min-height:0; }
+  .eplist li button { min-height:44px; justify-content:flex-start; }
+  .chip { min-height:40px; font-weight:500; }
+  .ytcard { display:flex; align-items:stretch; justify-content:flex-start; }
+  /* ---- phone layout: core flow first, extras tucked away, thumb-sized controls ---- */
+  @media (max-width:600px) {
+    .desk-only { display:none !important; }
+    body { padding-bottom:calc(96px + env(safe-area-inset-bottom)); }
+    main { padding:12px 14px; }
+    .hero { padding:14px 16px; border-radius:20px; }
+    .hero-title { font-size:1.35rem; }
+    .hero-sub { font-size:.92rem; }
+    #heroBtn { width:100%; }
+    .modes { position:fixed; left:10px; right:10px; bottom:calc(10px + env(safe-area-inset-bottom)); z-index:55; margin:0;
+      background:rgba(20,20,30,.82); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); border-color:var(--line2); box-shadow:0 10px 30px rgba(0,0,0,.5); }
+    .mode { flex-direction:column; gap:2px; font-size:.75rem; min-height:56px; padding:6px 2px; line-height:1.1; }
+    .pick-row { display:grid; grid-template-columns:1fr 1fr; }
+    .pick-row > * { width:100%; text-align:center; justify-content:center; white-space:nowrap; padding-left:8px; padding-right:8px; }
+    .hint { display:none; }
+    .music-pick { display:grid; grid-template-columns:1fr 1fr; }
+    .music-pick > * { font-size:.9rem; padding:12px 8px; }
+    .row > input[type=text] { min-width:0; }
+    #chatRoot { bottom:calc(86px + env(safe-area-inset-bottom)) !important; }
+    .toast { bottom:calc(90px + env(safe-area-inset-bottom)); }
+    .card { padding:14px; }
+    .ytgrid { grid-template-columns:1fr 1fr; max-height:none; }
+    .music-pick > * { white-space:nowrap; }
+    .vinyl { width:min(46vw,180px); }
+    .vinyl-wrap { margin:14px 0 8px; }
+    #ytStage:has(> div#ytPlayer:empty) { display:none; } /* no empty black box until a YouTube video is picked */
+    .code { font-size:1.5rem; }
+  }
 </style>
 </head>
 <body>
 <main>
-  <h1>Couple Player</h1>
-  <p class="sub">Watch movies and series, listen to music, or watch YouTube together, in sync. Your own files play from your own device. Only play, pause and seek travel between you, directly device to device.</p>
+  <header class="topbar">
+    <div class="brand"><span class="brand-logo" aria-hidden="true">♥</span><h1>Couple Player</h1></div>
+    <div class="status pill" id="statusPill"><span class="dot" id="dot"></span><span id="statusText">Not connected</span></div>
+  </header>
+  <p class="sub desk-only">Watch movies and series, listen to music, or watch YouTube together, in sync. Your own files play from your own device. Only play, pause and seek travel between you, directly device to device.</p>
 
   <section class="hero" id="hero" aria-live="polite">
     <div class="hero-kicker" id="heroKicker">Not connected</div>
@@ -159,33 +220,30 @@
 
   <!-- Step 1: room -->
   <section class="card" id="roomCard">
-    <div class="row" style="margin-bottom:10px">
-      <button id="createBtn">Create room</button>
-      <span class="small">or join one:</span>
-    </div>
-    <div class="row">
-      <input type="text" id="codeInput" placeholder="CODE" maxlength="6" autocomplete="off">
+    <button id="createBtn" class="wide">＋ Create a room</button>
+    <div class="or"><span>or join your partner's</span></div>
+    <div class="row join-row">
+      <input type="text" id="codeInput" placeholder="ROOM CODE" maxlength="6" autocomplete="off" inputmode="text" autocapitalize="characters">
       <button id="joinBtn" class="ghost">Join</button>
     </div>
   </section>
 
   <section class="card hidden" id="shareCard">
-    <div class="small">Room code</div>
-    <div class="row" style="justify-content:space-between">
-      <span class="code" id="codeOut"></span>
-      <button id="shareBtn" class="ghost">Share link</button>
+    <div class="room-head">
+      <div><div class="small">Room code</div><span class="code" id="codeOut"></span></div>
+      <button id="shareBtn">Invite</button>
     </div>
     <div id="people" class="people"></div>
-    <div class="row" style="margin-top:8px">
-      <label class="small" for="nameInput">Your name</label>
-      <input type="text" id="nameInput" maxlength="24" autocomplete="nickname" placeholder="Your name" style="flex:1;min-width:0;text-transform:none;letter-spacing:0">
-    </div>
+    <details class="more">
+      <summary>Your name &amp; connection</summary>
+      <div class="row" style="margin-top:10px">
+        <label class="small" for="nameInput">Your name</label>
+        <input type="text" id="nameInput" maxlength="24" autocomplete="nickname" placeholder="Your name" style="flex:1;min-width:0;text-transform:none;letter-spacing:0">
+      </div>
+      <div class="small" id="peerInfo" style="margin-top:8px"></div>
+    </details>
   </section>
 
-  <section class="card">
-    <div class="status"><span class="dot" id="dot"></span><span id="statusText">Not connected</span></div>
-    <div class="small" id="peerInfo" style="margin-top:6px"></div>
-  </section>
 
   <!-- What to play: video files, music, or YouTube -->
   <div class="modes" role="tablist">
@@ -197,10 +255,10 @@
 
   <div id="videoPane">
     <section class="card">
-      <div class="small" style="margin-bottom:8px">Pick a movie or episodes on this device (files never leave your device)</div>
-      <div class="row">
-        <label class="pick btn">Choose a video<input type="file" id="fileInput" accept="video/*,.mkv"></label>
-        <label class="pick btn outline"><span id="seriesLabel">Choose a series folder</span><input type="file" id="seriesInput" multiple accept="video/*,.mkv"></label>
+      <div class="small hint">Pick a movie or episodes on this device (files never leave your device)</div>
+      <div class="row pick-row">
+        <label class="pick btn">🎬 Pick a video<input type="file" id="fileInput" accept="video/*,.mkv"></label>
+        <label class="pick btn outline"><span id="seriesLabel">📁 Series folder</span><input type="file" id="seriesInput" multiple accept="video/*,.mkv"></label>
       </div>
       <div class="small" id="fileInfo" style="margin-top:8px"></div>
       <ul class="eplist hidden" id="epList"></ul>
@@ -214,8 +272,8 @@
   <div id="musicPane" class="hidden">
     <section class="music" id="musicCard">
       <div class="row music-pick">
-        <label class="pick btn glass">🎵 Choose a song<input type="file" id="songInput" accept="audio/*,.flac,.m4a,.opus,.mp3"></label>
-        <label class="pick btn glass"><span id="albumLabel">💿 Choose an album folder</span><input type="file" id="albumInput" multiple accept="audio/*,.flac,.m4a,.opus,.mp3"></label>
+        <label class="pick btn glass">🎵 Pick a song<input type="file" id="songInput" accept="audio/*,.flac,.m4a,.opus,.mp3"></label>
+        <label class="pick btn glass"><span id="albumLabel">💿 Album folder</span><input type="file" id="albumInput" multiple accept="audio/*,.flac,.m4a,.opus,.mp3"></label>
       </div>
       <div class="vinyl-wrap"><div class="vinyl" id="vinyl"><div class="vinyl-label" id="vinylLabel">♪</div></div></div>
       <div class="m-title" id="mTitle">Pick a song</div>
@@ -235,7 +293,7 @@
 
   <div id="webPane" class="hidden">
     <section class="card">
-      <div class="small" style="margin-bottom:8px">Paste a video link from another site. Everyone in the room gets it, and it stays in sync.</div>
+      <div class="small hint">Paste a video link from another site. Everyone in the room gets it, and it stays in sync.</div>
       <div class="row">
         <input type="text" id="webInput" placeholder="https://…/video.mp4, .m3u8 or vimeo.com/…" autocomplete="off" style="text-transform:none;letter-spacing:0">
         <button id="webGo">Play</button>
@@ -256,7 +314,7 @@
       <div id="vimeoBox" class="hidden"></div>
       <div class="overlay" id="tapOverlay3"><button class="tapBtn">Tap to start syncing</button></div>
     </section>
-    <section class="card" id="tabShareCard">
+    <section class="card desk-only" id="tabShareCard">
       <div style="font-weight:700;margin-bottom:4px">🖥 Site with its own player?</div>
       <div class="small" style="line-height:1.6">Open the site in another tab and start the video there. Then tap <b>Share a tab</b> and pick that tab. Everyone in the room watches it live here, with sound. You control play and pause on the site.</div>
       <div class="row" style="margin-top:10px">
@@ -287,8 +345,8 @@
 
   <div id="ytPane" class="hidden">
     <section class="card">
-      <div class="small" style="margin-bottom:8px">Find a video in your own YouTube (you're signed in there), copy its link, and come back. Either of you can pick.</div>
-      <div class="row" style="margin-bottom:10px">
+      <div class="small hint">Find a video in your own YouTube (you're signed in there), copy its link, and come back. Either of you can pick.</div>
+      <div class="row pick-row" style="margin-bottom:10px">
         <a class="btn" id="openYt" href="https://www.youtube.com/" target="_blank" rel="noopener" style="text-decoration:none">▶ Open YouTube</a>
         <button id="pasteYt" class="ghost">📋 Paste link</button>
       </div>
@@ -327,7 +385,7 @@
   <div class="toast hidden" id="toast"></div>
   <div class="hearts" id="hearts" aria-hidden="true"></div>
 
-  <details class="card"><summary class="small">Debug log</summary><div id="log"></div></details>
+  <details class="card desk-only"><summary class="small">Debug log</summary><div id="log"></div></details>
 </main>
 
 <div id="chatRoot" class="hidden">
@@ -813,7 +871,7 @@
 
   // Folder buttons: a folder picker on computers, a multi-file picker on phones (iOS can't pick folders).
   if (!isMobile && 'webkitdirectory' in document.createElement('input')) { $('seriesInput').webkitdirectory = true; $('albumInput').webkitdirectory = true; }
-  else { $('seriesLabel').textContent = 'Choose several episodes'; $('albumLabel').textContent = '💿 Choose several songs'; }
+  else { $('seriesLabel').textContent = '📁 Several episodes'; $('albumLabel').textContent = '💿 Several songs'; }
 
   function loadFile(f) {
     setMode(isAudio(f.name) ? 'music' : 'video', false);
@@ -1684,7 +1742,7 @@
   $('shareBtn').onclick = async () => {
     const url = location.href;
     if (navigator.share) { try { await navigator.share({ title: 'Watch with me', url }); } catch (_) {} }
-    else { await navigator.clipboard.writeText(url); $('shareBtn').textContent = 'Copied!'; setTimeout(() => $('shareBtn').textContent = 'Share link', 1500); }
+    else { await navigator.clipboard.writeText(url); $('shareBtn').textContent = 'Copied!'; setTimeout(() => $('shareBtn').textContent = 'Invite', 1500); }
   };
   if (params.get('room')) {
     const code = params.get('room').toUpperCase();
