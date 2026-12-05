@@ -60,6 +60,14 @@ A room holds up to 8 people. The person who creates the room is the hub: everyon
 - Share a tab sends the picture to everyone. Each viewer gets their own stream from the sharer, so the sharer's upload speed limits how many can watch smoothly.
 - If someone refreshes or their network drops, they rejoin as the same person. If the room creator refreshes, everyone reconnects by themselves. The room only closes when the creator leaves.
 
+## Room password
+
+Type a password before tapping **Create a room** and only people who know it can join. The room creator's device checks it every time someone connects; a wrong or missing password gets a "This room has a password" prompt and no access to the room.
+
+- The **Invite** link already carries the password (after `#`, so it never goes to the PeerJS server). Your partner just opens it and is in.
+- If you share only the room code, tell them the password too. It shows under the room code on the creator's screen.
+- Leave it empty for an open room, like before.
+
 ## Many rooms at the same time
 
 Rooms don't share anything. Each one has its own random 6-letter code (about 880 million possibilities), and play, pause and chat go directly between the devices in that room. The only shared piece is PeerJS's free public server, which introduces devices to each other at the start (and relays when two devices can't connect directly). If it's briefly unreachable, the app keeps retrying instead of giving up.

@@ -32,6 +32,7 @@
   button.wide { width:100%; font-size:1.05rem; }
   button:disabled { opacity:.45; cursor:default; }
   input[type=text] { flex:1; min-width:120px; min-height:var(--tap); background:rgba(0,0,0,.35); color:var(--fg); border:1px solid var(--line2); border-radius:14px; padding:10px 14px; font-size:1rem; text-transform:uppercase; letter-spacing:.15em; outline:none; transition:border-color .15s, box-shadow .15s; }
+  input[type=text].pass { text-transform:none; letter-spacing:.02em; }
   input[type=text]:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(255,92,138,.2); }
   input[type=file] { color:var(--muted); max-width:100%; }
   .code { font:800 1.7rem ui-monospace,Menlo,monospace; letter-spacing:.18em; background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
@@ -220,6 +221,10 @@
 
   <!-- Step 1: room -->
   <section class="card" id="roomCard">
+    <div class="row pass-row">
+      <input type="text" id="passInput" class="pass" placeholder="🔒 Password (optional)" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false">
+    </div>
+    <div class="small" id="passHint" style="margin:-4px 0 10px">Set one when you create a room so only people who know it can join.</div>
     <button id="createBtn" class="wide">＋ Create a room</button>
     <div class="or"><span>or join your partner's</span></div>
     <div class="row join-row">
@@ -233,6 +238,7 @@
       <div><div class="small">Room code</div><span class="code" id="codeOut"></span></div>
       <button id="shareBtn">Invite</button>
     </div>
+    <div class="small hidden" id="passOut" style="margin-top:6px"></div>
     <div id="people" class="people"></div>
     <details class="more">
       <summary>Your name &amp; connection</summary>
@@ -477,7 +483,15 @@
   }
   function hubData(conn, raw) {
     let m; try { m = JSON.parse(raw); } catch (_) { return; }
-    if (m.type === 'hello') return hubAdd(conn, m);
+    if (m.type === 'hello') {
+      // Room password: only people who know it get in. The message never reaches anyone else.
+      if (roomPass && String(m.pass || '') !== roomPass) {
+        log('wrong or missing password from', String(m.name || '?').slice(0, 24));
+        setTimeout(() => { try { conn.send(JSON.stringify({ type: 'need-pass', wrong: !!m.pass })); } catch (_) {} setTimeout(() => { try { conn.close(); } catch (_) {} }, 500); }, 1200);
+        return;
+      }
+      return hubAdd(conn, m);
+    }
     if (!conn.memberId || members.get(conn.memberId)?.conn !== conn) return;
     m.from = conn.memberId; // trust the connection, not the message
     if (m.type === 'name') { members.get(m.from).name = String(m.name || '').slice(0, 24); syncRoster(null, null); return; }
@@ -507,6 +521,7 @@
   // Everyone else: data from the hub.
   function memberData(raw) {
     let m; try { m = JSON.parse(raw); } catch (_) { return; }
+    if (m.type === 'need-pass') return askPass(m.wrong);
     if (m.type === 'full') { joinGaveUp = true; setStatus(`This room is full (${m.max} people max). Ask for a new room.`, ''); return; }
     if (m.type === 'roster') {
       hubIdGuess = (m.members.find(p => p.host) || {}).id;
@@ -552,6 +567,30 @@
     }
   }
 
+  // ---------- room password ----------
+  // The creator picks it; the hub checks it on every hello. Kept per room on this device so a refresh
+  // gets back in, and put in the invite link's #hash (never sent to the signaling server).
+  let roomPass = '';
+  const passKey = code => 'cvp-pass-' + code;
+  const savedPass = code => { try { return localStorage.getItem(passKey(code)) || ''; } catch (_) { return ''; } };
+  const savePass = (code, p) => { try { if (p) localStorage.setItem(passKey(code), p); else localStorage.removeItem(passKey(code)); } catch (_) {} };
+  const typedPass = () => $('passInput').value.trim();
+  function askPass(wrong) {
+    joinGaveUp = true;
+    if (peer) { try { peer.destroy(); } catch (_) {} }
+    if (hubConn) { try { hubConn.close(); } catch (_) {} hubConn = null; }
+    savePass(roomCode, '');
+    $('shareCard').classList.add('hidden');
+    $('roomCard').classList.remove('hidden');
+    $('codeInput').value = roomCode || '';
+    $('passInput').value = '';
+    $('passHint').textContent = wrong ? 'Wrong password. Ask the room creator and try again.' : 'This room has a password. Type it and tap Join.';
+    $('passHint').className = 'small warn';
+    setStatus(wrong ? 'Wrong password' : 'This room needs a password', '');
+    setHero('Locked room', wrong ? 'Wrong password' : 'This room has a password', 'Type the password and tap Join.', { warn: true });
+    $('passInput').focus();
+  }
+
   function rememberRoom(code, host) { try { localStorage.setItem('cvp-last-room', JSON.stringify({ code, host, at: Date.now() })); } catch (_) {} }
 
   // PeerJS connection -> the small conn interface the hub and members use.
@@ -564,8 +603,10 @@
     return c;
   }
 
-  function hostRoom(code, attempt = 0) {
+  function hostRoom(code, attempt = 0, pass) {
     amHost = true;
+    if (pass !== undefined) savePass(code, pass);
+    roomPass = savedPass(code);
     rememberRoom(code, true);
     showCode(code);
     try { sessionStorage.setItem('cvp-host', code); } catch (_) {}
@@ -580,8 +621,8 @@
       log('peer error', e.type);
       if (e.type === 'unavailable-id') {
         // After a refresh the server can hold our old id for a few seconds: retry, then give up and make a new room.
-        if (attempt < 6) { setStatus('Reopening room…', 'wait'); setTimeout(() => hostRoom(code, attempt + 1), 2500); }
-        else hostRoom(makeCode());
+        if (attempt < 6) { setStatus('Reopening room…', 'wait'); setTimeout(() => hostRoom(code, attempt + 1, roomPass), 2500); }
+        else hostRoom(makeCode(), 0, roomPass);
       } else if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error' || e.type === 'socket-closed') {
         if (!link) setStatus('Can\'t reach the connection server. Retrying…', 'wait');
         setTimeout(() => { if (peer && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 3000);
@@ -590,8 +631,12 @@
   }
 
   let roomCode = null, joinTries = 0, joinGaveUp = false, reconnect = () => {};
-  function joinRoom(code) {
+  function joinRoom(code, pass) {
     roomCode = code;
+    if (pass) savePass(code, pass);
+    roomPass = savedPass(code);
+    joinGaveUp = false; joinTries = 0;
+    if (peer) { try { peer.destroy(); } catch (_) {} peer = null; }
     rememberRoom(code, false);
     isLeader = false;
     showCode(code);
@@ -605,7 +650,7 @@
       const conn = peer.connect(PREFIX + code, { reliable: true });
       let opened = false;
       hubConn = wrapPeerConn(conn, {
-        onOpen: c => { opened = true; joinTries = 0; c.send(JSON.stringify({ type: 'hello', id: myId, name: nickOrDefault() })); },
+        onOpen: c => { opened = true; joinTries = 0; c.send(JSON.stringify({ type: 'hello', id: myId, name: nickOrDefault(), pass: roomPass })); },
         onData: (c, d) => { if (hubConn === c) memberData(d); },
         onClose: c => { if (hubConn === c) { hubConn = null; if (link) onLinkClose(); else setTimeout(tryConnect, 2000); } },
       });
@@ -654,7 +699,7 @@
       if (e.data && e.data.k === 'come-in' && e.data.id === myId) {
         if (hubConn) return;
         hubConn = bcConn('cvp-' + code + '-' + myId, { onData: (c, d) => memberData(d), onClose: () => { hubConn = null; if (link) onLinkClose(); } });
-        hubConn.send(JSON.stringify({ type: 'hello', id: myId, name: nickOrDefault() }));
+        hubConn.send(JSON.stringify({ type: 'hello', id: myId, name: nickOrDefault(), pass: roomPass }));
       }
     };
     reconnect = () => setTimeout(knock, 500);
@@ -667,7 +712,10 @@
     $('roomCard').classList.add('hidden');
     renderHero();
     const u = new URL(location.href); u.searchParams.set('room', code);
+    u.hash = roomPass ? 'k=' + encodeURIComponent(roomPass) : '';
     history.replaceState(null, '', u);
+    $('passOut').classList.toggle('hidden', !roomPass);
+    $('passOut').textContent = roomPass ? (amHost ? `🔒 Password: ${roomPass} · The invite link already has it. If you share only the code, tell them the password too.` : '🔒 Password-protected room') : '';
   }
 
   // ---------- clock sync (NTP style) ----------
@@ -1736,8 +1784,9 @@
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
   // ---------- room UI ----------
-  $('createBtn').onclick = () => hostRoom(makeCode());
-  $('joinBtn').onclick = () => { const c = $('codeInput').value.trim().toUpperCase(); if (c.length >= 4) joinRoom(c); };
+  $('createBtn').onclick = () => hostRoom(makeCode(), 0, typedPass());
+  $('joinBtn').onclick = () => { const c = $('codeInput').value.trim().toUpperCase(); if (c.length >= 4) joinRoom(c, typedPass()); };
+  $('passInput').addEventListener('keydown', e => { if (e.key === 'Enter' && $('codeInput').value.trim()) $('joinBtn').click(); });
   $('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinBtn').click(); });
   $('shareBtn').onclick = async () => {
     const url = location.href;
@@ -1748,6 +1797,9 @@
     const code = params.get('room').toUpperCase();
     let hosting = params.has('host');
     try { hosting = hosting || sessionStorage.getItem('cvp-host') === code; } catch (_) {}
+    // Invite links carry the password as #k=… so the partner gets straight in.
+    const k = new URLSearchParams(location.hash.slice(1)).get('k');
+    if (k) savePass(code, k);
     if (hosting) hostRoom(code); else joinRoom(code);
   }
   window.__yt = yt; window.__vm = vimeo;
