@@ -68,6 +68,21 @@
   .sec-head p { color:var(--muted); margin:0; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:20px; backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
 
+  /* why */
+  .why { display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:stretch; }
+  .why h3 { margin:0 0 12px; font-size:1.15rem; display:flex; align-items:center; gap:8px; }
+  .why ul { list-style:none; margin:0; padding:0; display:grid; gap:12px; }
+  .why li { display:flex; gap:12px; align-items:flex-start; }
+  .why li .e { flex:none; width:38px; height:38px; border-radius:12px; display:grid; place-items:center; font-size:1.15rem; background:var(--soft); border:1px solid var(--line); }
+  .why li p { margin:0; color:var(--muted); }
+  .why li b { color:var(--fg); }
+  .why .pain h3 { color:var(--red); }
+  .why .fix { background:linear-gradient(135deg,var(--glow),var(--glow2) 60%,var(--card)); border-color:var(--line2); }
+  .why .fix h3 { color:var(--blue); }
+  .why .fix .e { background:var(--grad); color:#fff; border:0; font-weight:800; font-size:1rem; }
+  .why-note { text-align:center; margin:18px auto 0; max-width:640px; color:var(--muted); }
+  .why-note b { color:var(--fg); }
+
   /* tutorial */
   .steps { list-style:none; margin:0; padding:0; display:grid; gap:14px; counter-reset:s; }
   .step { display:grid; grid-template-columns:52px 1fr; gap:16px; align-items:start; }
@@ -130,6 +145,7 @@
     .modes { grid-template-columns:1fr 1fr; }
     .feats { grid-template-columns:1fr 1fr; }
     .tut { grid-template-columns:1fr; }
+    .why { grid-template-columns:1fr; }
     .tut-side { display:none; }
   }
   @media (max-width:600px) {
@@ -156,6 +172,7 @@
   <div class="wrap">
     <a class="brand" href="./"><span class="logo" aria-hidden="true">♥</span>Couple Player</a>
     <nav class="links" aria-label="Sections">
+      <a href="#why">Why</a>
       <a href="#tutorial">How to use</a>
       <a href="#features">Features</a>
       <a href="#faq">FAQ</a>
@@ -190,6 +207,35 @@
       </div>
     </section>
   </div>
+
+  <section id="why">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="kicker">Why we made it</span>
+        <h2>Movie night shouldn't need a subscription</h2>
+        <p>You have the movie, the series or the album downloaded. Your partner or friends are in another city. Watching it together shouldn't be this hard.</p>
+      </div>
+      <div class="why">
+        <div class="card pain">
+          <h3>😩 The problem</h3>
+          <ul>
+            <li><span class="e">💸</span><p><b>Not everyone has every subscription.</b> To binge a series together, both of you need the same streaming plan.</p></li>
+            <li><span class="e">📁</span><p><b>Downloaded files are hard to share.</b> Movies, videos, songs and whole seasons sit on your own device, and big files are slow to send.</p></li>
+            <li><span class="e">⏱</span><p><b>"3, 2, 1, play" never works.</b> One of you is always a few seconds ahead, and every pause means texting "wait, pause!".</p></li>
+          </ul>
+        </div>
+        <div class="card fix">
+          <h3>💞 With Couple Player</h3>
+          <ul>
+            <li><span class="e">1</span><p><b>Each of you downloads the same file</b> on your own phone or computer. Nothing is uploaded or sent.</p></li>
+            <li><span class="e">2</span><p><b>Open it in the browser.</b> Create a room, send the invite, and both pick your own copy.</p></li>
+            <li><span class="e">3</span><p><b>Watch in sync.</b> Play, pause or skip on one device and it happens on both. Chat and send hearts while you watch.</p></li>
+          </ul>
+        </div>
+      </div>
+      <p class="why-note">Works for <b>movies, series, videos and music</b>. Whole series folders move to the next episode together.</p>
+    </div>
+  </section>
 
   <section id="tutorial">
     <div class="wrap">
