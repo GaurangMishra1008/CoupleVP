@@ -12,6 +12,13 @@ A single web page that keeps the same video in sync on two devices. Nothing is u
 - **Mobile autoplay.** Phones block playback that wasn't started by a tap, so each person taps "Tap to start syncing" once.
 - **File check.** Warns if the two videos have different lengths.
 
+## First-time help
+- **New here? Start with YouTube**: one tap creates a room and opens the YouTube tab, since YouTube needs no files on either side.
+- **Same-file note**: the Video and Music tabs say that each person picks their own copy of the file. When your partner has picked something and you haven't, the banner offers **Pick my copy**. When you're connected and nothing is picked yet, it offers **Watch YouTube together**.
+- **Invite**: besides the Invite button (which now sends a short message with the link), there are WhatsApp, Copy link and a QR code. On a computer the QR shows by itself while you wait, so a phone can scan it (`vendor/qrcode.js`, MIT).
+- **Password** sits behind "🔒 Add a password (optional)" and opens by itself when a room asks for one.
+- The empty video player stays hidden until you pick a video.
+
 ## Partner status and series
 - A big banner at the top shows what your partner is doing: "looking for a video", or "watching the movie *Inception (2010)*" / "the series *Breaking Bad*, Season 1 · Episode 3". The name comes from the file name (`titles.js` strips quality tags, groups, years, and reads S01E03 / 1x03 patterns). It warns when you two picked different things.
 - **Choose a series folder** (on a computer) or **Choose several episodes** (on phones, which can't pick folders). Episodes are sorted by season/episode. Picking an episode on one side switches the other side to the same episode, matched by season and episode number, so file names don't have to be identical. When an episode ends, both move on to the next one together.
