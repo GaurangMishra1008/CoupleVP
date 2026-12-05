@@ -2,6 +2,9 @@
 
 A single web page that keeps the same video in sync on two devices. Nothing is uploaded or stored anywhere.
 
+## Website
+`about.html` is a one-page site with a short tutorial, the features, an FAQ and a link to this repo. It uses the same theme setting as the app. The app links to it from the ℹ️ button in the top bar and from "How to use & features" at the bottom of the page. Its pictures are in `about/`.
+
 ## How it works
 - **Video stays local.** Each person picks their own copy of the file; it plays from the device (`URL.createObjectURL`).
 - **Peer-to-peer link.** The two browsers connect over a WebRTC data channel (via PeerJS). A free public PeerJS server is used only for the initial handshake (room code), like toffeeshare. After that, messages go directly device to device.
