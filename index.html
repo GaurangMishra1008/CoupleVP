@@ -190,6 +190,17 @@
   .chip { min-height:40px; font-weight:500; }
   .ytcard { display:flex; align-items:stretch; justify-content:flex-start; }
   .top-right { display:flex; align-items:center; gap:8px; min-width:0; }
+  #aboutBtn { width:40px; height:40px; border-radius:50%; flex:none; display:grid; place-items:center; text-decoration:none; font-size:1.05rem;
+    background:var(--soft); border:1px solid var(--line2); color:var(--fg); }
+  #aboutBtn:hover { background:var(--hover); }
+  .site-foot { text-align:center; margin:22px 0 8px; font-size:.88rem; color:var(--muted); }
+  .site-foot a { color:var(--muted); font-weight:600; text-decoration:none; }
+  .site-foot a:hover { color:var(--fg); text-decoration:underline; }
+  @media (max-width:430px) {
+    .topbar { gap:6px; } .brand { gap:8px; flex:1 1 auto !important; min-width:0; } .brand-logo { width:32px; height:32px; border-radius:10px; } h1 { font-size:1.12rem; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+    .top-right, .topbar-end { gap:6px !important; flex:none !important; }
+    #aboutBtn, #themeBtn, #tourHelp { width:36px !important; height:36px !important; min-height:36px !important; font-size:.95rem !important; }
+  }
   #themeBtn { width:40px; height:40px; min-height:40px; padding:0; border-radius:50%; font-size:1.1rem; flex:none; }
   /* ---- first-time helpers ---- */
   .same-note { margin-top:10px; line-height:1.5; }
@@ -242,6 +253,7 @@
     <div class="brand"><span class="brand-logo" aria-hidden="true">♥</span><h1>Couple Player</h1></div>
     <div class="top-right">
       <div class="status pill" id="statusPill"><span class="dot" id="dot"></span><span id="statusText">Not connected</span></div>
+      <a id="aboutBtn" href="about.html" aria-label="How to use and features" title="How to use and features">ℹ️</a>
       <button id="themeBtn" class="ghost" type="button" aria-label="Switch to dark mode" title="Switch to dark mode">🌙</button>
     </div>
   </header>
@@ -447,6 +459,7 @@
   <div class="hearts" id="hearts" aria-hidden="true"></div>
 
   <details class="card desk-only"><summary class="small">Debug log</summary><div id="log"></div></details>
+  <p class="site-foot"><a href="about.html">📖 How to use &amp; features</a> · <a href="https://github.com/gaurangmishra1008/couplevp" target="_blank" rel="noopener">GitHub</a></p>
 </main>
 
 <div id="chatRoot" class="hidden">
